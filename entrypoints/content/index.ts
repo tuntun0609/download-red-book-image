@@ -58,8 +58,20 @@ export default defineContentScript({
         return button;
       },
     });
-    ui.autoMount();
-    ctx.onInvalidated(() => ui.remove());
+    // Switching notes may replace the player in one render, with the selector
+    // matching both before and after. Track the actual parent of the button.
+    function syncButton() {
+      const media = document.querySelector(mediaSelector);
+      if (media && ui.shadowHost.parentElement === media) return;
+      if (ui.mounted) ui.remove();
+      if (media) ui.mount();
+    }
+    const observer = new MutationObserver(syncButton);
+    observer.observe(document, {
+      subtree: true, childList: true, attributeFilter: ['data-type', 'data-xhs-gallery', 'class'],
+    });
+    ctx.onInvalidated(() => observer.disconnect());
+    syncButton();
 
     browser.runtime.onMessage.addListener((message, sender, reply) => {
       if (sender.id !== browser.runtime.id || message !== 'download-note') return;

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { fileIdFromUrl, orderedIds } from '../lib/note';
+import { fileIdFromUrl, noteIdFromPath, orderedIds, readGallery, videoGallery } from '../lib/note';
 
 const prefix = `https://sns-webpic-qc.xhscdn.com/202601010000/${'a'.repeat(32)}/`;
 const slide = (index: number) => ({
@@ -32,4 +32,32 @@ test('rejects incomplete or empty carousels instead of creating a partial archiv
   expect(() => orderedIds([slide(0), slide(2)])).toThrow();
   expect(() => orderedIds([slide(0)], 2)).toThrow();
   expect(() => orderedIds([slide(0), { index: 1, src: '' }])).toThrow();
+});
+
+const noteId = '0123456789abcdef01234567';
+const photo = { fileId: 'notes_pre_post/photo0001' };
+const video = { type: 'video', noteId, imageList: [photo, { urlDefault: slide(2).src }, photo] };
+
+test('reads a video gallery in order, preserving paths and repeated images', () => {
+  const gallery = videoGallery(noteId, video);
+  expect(gallery).toBeDefined();
+  expect(readGallery(gallery!, noteIdFromPath('/explore/' + noteId)))
+    .toEqual(['notes_pre_post/photo0001', 'photo0002', 'notes_pre_post/photo0001']);
+});
+
+test('ignores normal videos, non-video notes and incomplete galleries', () => {
+  expect(videoGallery(noteId, { ...video, imageList: [photo] })).toBeUndefined();
+  expect(videoGallery(noteId, { ...video, type: 'normal' })).toBeUndefined();
+  expect(videoGallery(noteId, { ...video, imageList: [photo, {}, photo] })).toBeUndefined();
+  expect(videoGallery(noteId, { ...video, imageList: [photo, { fileId: '../photo0002' }] }))
+    .toBeUndefined();
+});
+
+test('rejects a previous note or an invalid gallery attribute before downloading', () => {
+  const other = 'abcdef0123456789abcdef01';
+  expect(videoGallery(other, video)).toBeUndefined();
+  expect(() => readGallery(videoGallery(noteId, video)!, other)).toThrow();
+  expect(() => readGallery(null, noteId)).toThrow();
+  expect(() => readGallery(noteId + ' photo0001', noteId)).toThrow();
+  expect(() => readGallery(noteId + ' photo0001 https://example.org/photo0002', noteId)).toThrow();
 });

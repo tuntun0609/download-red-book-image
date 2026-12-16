@@ -13,7 +13,7 @@ export default function App() {
       const result = await browser.tabs.sendMessage(tab.id, 'download-note');
       setMessage(result);
     } catch {
-      setMessage('请打开小红书图文笔记。若已打开，请刷新页面后再试。');
+      setMessage('请打开小红书图文或多图视频笔记。若已打开，请刷新页面后再试。');
     } finally {
       setBusy(false);
     }
