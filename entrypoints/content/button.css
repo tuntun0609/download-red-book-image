@@ -1,0 +1,33 @@
+button {
+  position: absolute;
+  z-index: 5;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 20px;
+  padding: 7px 13px;
+  color: white;
+  background: rgb(20 20 24 / 72%);
+  backdrop-filter: blur(10px);
+  font: 500 13px/18px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+button::before {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  clip-path: path('M7 1H9V9L12 6L13.4 7.4L8 12.8L2.6 7.4L4 6L7 9Z M1 14H15V16H1Z');
+}
+
+button:hover, button:focus-visible {
+  background: #d4103c;
+}
+
+button:disabled {
+  cursor: progress;
+}
