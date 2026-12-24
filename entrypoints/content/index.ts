@@ -62,9 +62,12 @@ export default defineContentScript({
     // matching both before and after. Track the actual parent of the button.
     function syncButton() {
       const media = document.querySelector(mediaSelector);
-      if (media && ui.shadowHost.parentElement === media) return;
-      if (ui.mounted) ui.remove();
-      if (media) ui.mount();
+      if (ui.shadowHost.parentElement !== media) {
+        if (ui.mounted) ui.remove();
+        if (media) ui.mount();
+      }
+      // The warning can appear after the carousel has already mounted.
+      if (media) ui.shadowHost.toggleAttribute('data-warning', !!media.querySelector('.note-warning-tip'));
     }
     const observer = new MutationObserver(syncButton);
     observer.observe(document, {

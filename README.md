@@ -39,7 +39,7 @@ bun run build
 
 ## 下载图片
 
-打开图文笔记或多图合成的视频笔记，等页面加载后，在图片或播放器左上角点击「下载全部原图」，也可以从扩展弹窗下载。**下载期间可以关闭弹窗，请保留笔记标签页**。看到「已发起下载」后，可以在 Chrome 的下载记录中查看文件。
+打开图文笔记或多图合成的视频笔记，等页面加载后，在图片或播放器左上角点击「下载全部原图」。如果顶部有 AI 内容等提示条，按钮会移到提示条下方靠右的位置。也可以从扩展弹窗下载。**下载期间可以关闭弹窗，请保留笔记标签页**。看到「已发起下载」后，可以在 Chrome 的下载记录中查看文件。
 
 | 笔记内容 | 保存结果 |
 | --- | --- |
@@ -76,6 +76,8 @@ bun run build
 | `bun run compile` | 执行 TypeScript 类型检查 |
 | `bun run build` | 构建 Chrome Manifest V3 扩展到 `.output/chrome-mv3/` |
 | `bun run zip` | 重新构建并在 `.output/` 中生成 Chrome 安装包 |
+
+运行 `bun run build` 后，用浏览器打开 [tests/button.html](tests/button.html)。页面显示 `PASS` 表示普通笔记、动态加载提示条、其他高层级遮罩和移除遮罩四种情况下，按钮位置和点击目标均符合预期。
 
 [内容脚本](entrypoints/content/index.ts)仅在 `https://www.xiaohongshu.com/*` 运行。[弹窗](entrypoints/popup/App.tsx)通过消息触发同一下载流程。图文笔记从轮播组件按索引提取图片并排除循环副本。视频笔记由[页面脚本](entrypoints/gallery.content.ts)读取当前笔记的 `imageList`，只将笔记 ID 和有序的图片文件 ID 写到播放器容器上。点击下载时，扩展[核对笔记和图片路径](lib/note.ts)，保留 `notes_uhdr/`、`notes_pre_post/` 等目录，再[请求原文件并打包](lib/download.ts)。原图请求不携带 Cookie。平台页面结构或图片服务地址的变化可能影响下载。
 

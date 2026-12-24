@@ -1,6 +1,6 @@
 button {
   position: absolute;
-  z-index: 5;
+  z-index: 2147483647;
   top: 16px;
   left: 16px;
   display: flex;
@@ -14,6 +14,13 @@ button {
   backdrop-filter: blur(10px);
   font: 500 13px/18px system-ui, sans-serif;
   cursor: pointer;
+}
+
+/* Keep the full-width warning (68px) and the slide counter visible. */
+:host([data-warning]) button {
+  top: 76px;
+  left: auto;
+  right: 16px;
 }
 
 button::before {
