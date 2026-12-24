@@ -71,12 +71,13 @@ export default defineContentScript({
       return status;
     }
 
+    let hoverEvents: AbortController | undefined;
     const ui = await createShadowRootUi(ctx, {
       name: 'xhs-original-download',
       position: 'inline',
       anchor: mediaSelector,
       css,
-      onMount(container) {
+      onMount(container, _shadow, host) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = idle;
@@ -86,8 +87,18 @@ export default defineContentScript({
           event.stopPropagation();
           if (event.isTrusted) void download();
         };
+        // The pointer may already be over the carousel when a note opens.
+        const media = host.parentElement!;
+        hoverEvents = new AbortController();
+        const { signal } = hoverEvents;
+        button.classList.toggle('media-hovered', media.matches(':hover'));
+        media.addEventListener('mouseenter', () => button.classList.add('media-hovered'), { signal });
+        media.addEventListener('mouseleave', () => button.classList.remove('media-hovered'), { signal });
         container.append(button);
         return button;
+      },
+      onRemove() {
+        hoverEvents?.abort();
       },
     });
     const resize = new ResizeObserver(() => {

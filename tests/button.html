@@ -29,7 +29,7 @@
   const layer = document.createElement('div');
   const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
-  async function check(name, left, top) {
+  async function check(name, left, top, hovered = true) {
     // ResizeObserver runs after the animation frame callback.
     await frame();
     await frame();
@@ -47,14 +47,25 @@
         throw new Error(name + '：遮挡翻页按钮');
       }
     }
-    if (root.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) !== button) {
-      throw new Error(name + '：按钮被遮挡');
+    await Promise.allSettled(button.getAnimations().map(animation => animation.finished));
+    const visible = !matchMedia('(hover: hover)').matches || hovered || button.matches(':focus-visible');
+    const hit = root.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === button;
+    if (getComputedStyle(button).opacity !== (visible ? '1' : '0') || hit !== visible) {
+      throw new Error(name + '：按钮显隐或点击目标错误');
     }
     return button;
   }
 
   try {
-    await check('普通笔记', 16, 16);
+    const normal = await check('普通笔记', 16, 16, media.matches(':hover'));
+    media.dispatchEvent(new MouseEvent('mouseleave'));
+    await check('移出图片', 16, 16, false);
+    normal.focus();
+    await check('键盘聚焦', 16, 16, false);
+    normal.blur();
+    await check('焦点离开', 16, 16, false);
+    media.dispatchEvent(new MouseEvent('mouseenter'));
+    await check('移入图片', 16, 16);
     layer.className = 'note-warning-tip';
     layer.innerHTML = '<span class="icon-img">AI</span><span class="text">可能含AI生成内容</span>';
     media.append(layer);
@@ -72,6 +83,9 @@
     await check('其他高层级遮罩', 16, 16);
     layer.remove();
     await check('移除遮罩', 16, 16);
+    media.dispatchEvent(new MouseEvent('mouseleave'));
+    await check('再次移出图片', 16, 16, false);
+    if (media.matches(':hover')) media.dispatchEvent(new MouseEvent('mouseenter'));
     result.textContent = 'PASS';
   } catch (error) {
     result.textContent = 'FAIL ' + error.message;
