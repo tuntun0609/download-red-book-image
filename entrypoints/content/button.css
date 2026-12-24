@@ -19,7 +19,7 @@ button {
 
 /* Keep keyboard focus visible and leave the button available on touchscreens. */
 @media (hover: hover) {
-  button:not(.media-hovered):not(:focus-visible) {
+  button:not(.media-hovered, .show-status, :focus-visible) {
     opacity: 0;
     pointer-events: none;
   }

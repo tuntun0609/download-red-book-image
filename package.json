@@ -1,6 +1,6 @@
 {
   "name": "download-red-book-image",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "packageManager": "bun@1.4.0",
   "private": true,
   "description": "小红书笔记图片下载助手",

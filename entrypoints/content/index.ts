@@ -46,8 +46,12 @@ export default defineContentScript({
       busy = true;
       clearTimeout(resetTimer);
       const button = ui.mounted;
-      if (button) button.disabled = true;
+      if (button) {
+        button.classList.add('show-status');
+        button.disabled = true;
+      }
       let status: string;
+      let duration: number;
       try {
         // Snapshot the current note once, even if the user switches notes.
         const note = readNote();
@@ -58,15 +62,22 @@ export default defineContentScript({
         const file = await prepareDownload(note, progress);
         saveFile(file);
         status = `已发起下载 · ${note.ids.length} 张`;
+        duration = 1500;
       } catch (error) {
         status = error instanceof Error ? error.message : '下载失败，请重试';
+        duration = 4000;
       } finally {
         busy = false;
       }
       if (button) {
         button.disabled = false;
         button.textContent = status;
-        resetTimer = ctx.setTimeout(() => { button.textContent = idle; }, 4000);
+        resetTimer = ctx.setTimeout(async () => {
+          button.classList.remove('show-status');
+          // Keep the result text during fade-out. A retry can interrupt the fade.
+          await Promise.allSettled(button.getAnimations().map(animation => animation.finished));
+          if (!button.classList.contains('show-status')) button.textContent = idle;
+        }, duration);
       }
       return status;
     }

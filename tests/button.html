@@ -12,7 +12,11 @@
 </style>
 <div id="noteContainer">
   <div class="media-container">
-    <div class="note-slider"></div>
+    <div class="note-slider">
+      <div class="swiper-wrapper">
+        <div class="swiper-slide"><img data-src="https://sns-img-qc.xhscdn.com/photo0001"></div>
+      </div>
+    </div>
     <div class="arrow-controller left"></div>
     <div class="arrow-controller right"></div>
   </div>
@@ -20,7 +24,12 @@
 <pre id="result">测试中…</pre>
 <script>
   // Run the built content script without installing the extension.
-  window.browser = { runtime: { id: 'test', onMessage: { addListener() {} } } };
+  let handleMessage;
+  window.browser = { runtime: { id: 'test', onMessage: { addListener(fn) { handleMessage = fn; } } } };
+  // Exercise the popup's download path without network requests or disk writes.
+  document.addEventListener('click', event => {
+    if (event.target.matches('a[download]')) event.preventDefault();
+  });
 </script>
 <script src="../.output/chrome-mv3/content-scripts/content.js"></script>
 <script type="module">
@@ -29,7 +38,7 @@
   const layer = document.createElement('div');
   const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
-  async function check(name, left, top, hovered = true) {
+  async function check(name, left, top, shown = true) {
     // ResizeObserver runs after the animation frame callback.
     await frame();
     await frame();
@@ -48,12 +57,26 @@
       }
     }
     await Promise.allSettled(button.getAnimations().map(animation => animation.finished));
-    const visible = !matchMedia('(hover: hover)').matches || hovered || button.matches(':focus-visible');
+    const visible = !matchMedia('(hover: hover)').matches || shown || button.matches(':focus-visible');
     const hit = root.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === button;
     if (getComputedStyle(button).opacity !== (visible ? '1' : '0') || hit !== visible) {
       throw new Error(name + '：按钮显隐或点击目标错误');
     }
     return button;
+  }
+
+  const download = () => new Promise(resolve => handleMessage('download-note', { id: 'test' }, resolve));
+
+  async function checkResult(button, message, duration) {
+    const start = performance.now();
+    await check(message, 16, 16);
+    while (button.textContent === message && performance.now() - start < duration + 1000) await frame();
+    const elapsed = performance.now() - start;
+    // With the mouse outside, resetting the label also waits for the 160ms fade.
+    if (elapsed < duration - 50 || elapsed > duration + 500 || button.textContent !== '下载全部原图') {
+      throw new Error(`${message}：显示时长异常（${Math.round(elapsed)}ms）`);
+    }
+    await check('提示结束后隐藏', 16, 16, false);
   }
 
   try {
@@ -85,6 +108,19 @@
     await check('移除遮罩', 16, 16);
     media.dispatchEvent(new MouseEvent('mouseleave'));
     await check('再次移出图片', 16, 16, false);
+
+    let respond;
+    window.fetch = () => new Promise(resolve => { respond = resolve; });
+    const pending = download();
+    await check('鼠标移出后仍显示进度', 16, 16);
+    if (!button.disabled || button.textContent !== '获取原图 0/1') throw new Error('未显示下载进度');
+    respond(new Response(new Uint8Array([0xff, 0xd8, 0xff])));
+    if (await pending !== '已发起下载 · 1 张') throw new Error('未发起下载');
+    await checkResult(button, '已发起下载 · 1 张', 1500);
+
+    window.fetch = async () => Response.error();
+    if (await download() !== '第 1 张原图获取失败，请重试') throw new Error('未提示下载失败');
+    await checkResult(button, '第 1 张原图获取失败，请重试', 4000);
     if (media.matches(':hover')) media.dispatchEvent(new MouseEvent('mouseenter'));
     result.textContent = 'PASS';
   } catch (error) {
