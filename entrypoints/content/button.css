@@ -1,8 +1,8 @@
 button {
   position: absolute;
   z-index: 2147483647;
-  top: 16px;
-  left: 16px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -16,15 +16,9 @@ button {
   cursor: pointer;
 }
 
-/* Keep the full-width warning (68px) and the slide counter visible. */
-:host([data-warning]) button {
-  top: 76px;
-  left: auto;
-  right: 16px;
-}
-
 button::before {
   content: '';
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
   background: currentColor;

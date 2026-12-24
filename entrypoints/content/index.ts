@@ -2,6 +2,38 @@ import { prepareDownload, saveFile } from '@/lib/download';
 import { mediaSelector, readNote } from '@/lib/note';
 import css from './button.css?inline';
 
+function positionButton(media: HTMLElement, button: HTMLButtonElement) {
+  const area = media.getBoundingClientRect();
+  const warning = media.querySelector('.note-warning-tip');
+  let top = 16;
+  let left = 16;
+  let right = 16;
+  if (warning?.getClientRects().length) {
+    const icon = warning.querySelector('.icon-img')?.getBoundingClientRect();
+    const text = warning.querySelector('.text')?.getBoundingClientRect();
+    const bottom = Math.max(icon?.bottom ?? 0, text?.bottom ?? 0);
+    top = (bottom || warning.getBoundingClientRect().bottom) - area.top + 10;
+    if (icon?.width) left = icon.left - area.left;
+  }
+
+  // Short carousels can put the arrows on the same row as the button.
+  // Reserve their full width even while they slide out of view.
+  const buttonTop = area.top + top;
+  const buttonBottom = buttonTop + button.offsetHeight;
+  for (const arrow of media.querySelectorAll<HTMLElement>('.arrow-controller')) {
+    const rect = arrow.getBoundingClientRect();
+    if (rect.top >= buttonBottom || rect.bottom <= buttonTop) continue;
+    if (arrow.classList.contains('left')) {
+      left = Math.max(left, Math.max(arrow.offsetWidth, rect.right - area.left) + 8);
+    } else if (arrow.classList.contains('right')) {
+      right = Math.max(right, Math.max(arrow.offsetWidth, area.right - rect.left) + 8);
+    }
+  }
+  button.style.top = `${top}px`;
+  button.style.left = `${left}px`;
+  button.style.maxWidth = `calc(100% - ${left + right}px)`;
+}
+
 export default defineContentScript({
   matches: ['https://www.xiaohongshu.com/*'],
   async main(ctx) {
@@ -58,6 +90,12 @@ export default defineContentScript({
         return button;
       },
     });
+    const resize = new ResizeObserver(() => {
+      const media = ui.shadowHost.parentElement;
+      if (media && ui.mounted) positionButton(media, ui.mounted);
+    });
+    let observed: Element[] = [];
+
     // Switching notes may replace the player in one render, with the selector
     // matching both before and after. Track the actual parent of the button.
     function syncButton() {
@@ -66,14 +104,23 @@ export default defineContentScript({
         if (ui.mounted) ui.remove();
         if (media) ui.mount();
       }
-      // The warning can appear after the carousel has already mounted.
-      if (media) ui.shadowHost.toggleAttribute('data-warning', !!media.querySelector('.note-warning-tip'));
+      // The warning and arrows can arrive after the carousel has mounted.
+      const targets = media && ui.mounted ? [
+        media, ui.mounted, ...media.querySelectorAll('.note-warning-tip, .note-warning-tip > *, .arrow-controller'),
+      ] : [];
+      if (targets.length === observed.length && targets.every((el, i) => el === observed[i])) return;
+      resize.disconnect();
+      observed = targets;
+      for (const el of targets) resize.observe(el, { box: 'border-box' });
     }
     const observer = new MutationObserver(syncButton);
     observer.observe(document, {
       subtree: true, childList: true, attributeFilter: ['data-type', 'data-xhs-gallery', 'class'],
     });
-    ctx.onInvalidated(() => observer.disconnect());
+    ctx.onInvalidated(() => {
+      observer.disconnect();
+      resize.disconnect();
+    });
     syncButton();
 
     browser.runtime.onMessage.addListener((message, sender, reply) => {

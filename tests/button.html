@@ -2,12 +2,20 @@
 <meta charset="utf-8">
 <title>下载按钮遮挡回归测试</title>
 <style>
-  .media-container { position: relative; width: 320px; height: 160px; background: #eee; }
-  .note-warning-tip { position: absolute; inset: 0 0 auto; height: 68px; z-index: 101; }
+  .media-container { position: relative; width: 320px; height: 300px; background: #eee; }
+  .note-warning-tip { position: absolute; inset: 0 0 auto; display: flex; gap: 8px; padding: 24px; line-height: 20px; z-index: 101; }
+  .icon-img { width: 20px; height: 20px; }
+  .arrow-controller { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; }
+  .left { left: 0; }
+  .right { right: 0; }
   .overlay { position: absolute; inset: 0; z-index: 9999; }
 </style>
 <div id="noteContainer">
-  <div class="media-container"><div class="note-slider"></div></div>
+  <div class="media-container">
+    <div class="note-slider"></div>
+    <div class="arrow-controller left"></div>
+    <div class="arrow-controller right"></div>
+  </div>
 </div>
 <pre id="result">测试中…</pre>
 <script>
@@ -21,32 +29,49 @@
   const layer = document.createElement('div');
   const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 
-  async function check(name, warning) {
+  async function check(name, left, top) {
+    // ResizeObserver runs after the animation frame callback.
+    await frame();
     await frame();
     const root = media.querySelector('xhs-original-download')?.shadowRoot;
     const button = root?.querySelector('button');
     if (!button) throw new Error(name + '：未找到按钮，请先运行 bun run build');
     const box = button.getBoundingClientRect();
     const area = media.getBoundingClientRect();
-    if (warning ? box.top < layer.getBoundingClientRect().bottom || box.right !== area.right - 16
-                : box.left !== area.left + 16 || box.top !== area.top + 16) {
+    if (box.left !== area.left + left || box.top !== area.top + top) {
       throw new Error(name + '：按钮位置错误');
+    }
+    for (const arrow of media.querySelectorAll('.arrow-controller')) {
+      const r = arrow.getBoundingClientRect();
+      if (box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top) {
+        throw new Error(name + '：遮挡翻页按钮');
+      }
     }
     if (root.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) !== button) {
       throw new Error(name + '：按钮被遮挡');
     }
+    return button;
   }
 
   try {
-    await check('普通笔记', false);
+    await check('普通笔记', 16, 16);
     layer.className = 'note-warning-tip';
-    layer.textContent = '可能含AI生成内容';
+    layer.innerHTML = '<span class="icon-img">AI</span><span class="text">可能含AI生成内容</span>';
     media.append(layer);
-    await check('异步加载 AI 提示条', true);
+    await check('异步加载 AI 提示条', 24, 54);
+    layer.style.padding = '16px';
+    media.style.height = '160px';
+    const button = await check('极窄窗口', 60, 46);
+    const idle = button.textContent;
+    button.textContent = '第 16 张原图获取失败，请重试';
+    await check('极窄窗口显示长消息', 60, 46);
+    button.textContent = idle;
+    media.style.height = '300px';
+    await check('恢复窗口高度', 16, 46);
     layer.className = 'overlay';
-    await check('其他高层级遮罩', false);
+    await check('其他高层级遮罩', 16, 16);
     layer.remove();
-    await check('移除遮罩', false);
+    await check('移除遮罩', 16, 16);
     result.textContent = 'PASS';
   } catch (error) {
     result.textContent = 'FAIL ' + error.message;
